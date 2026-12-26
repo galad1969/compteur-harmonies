@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#e9dcc3"/>
+  <rect x="56" y="56" width="400" height="400" rx="72" fill="#c99a5b"/>
+  <!-- arbre vert -->
+  <circle cx="176" cy="176" r="72" fill="#7cb342"/>
+  <rect x="160" y="228" width="32" height="64" rx="10" fill="#7a4a16"/>
+  <!-- montagne grise -->
+  <path d="M256 312 L368 168 L448 312 Z" fill="#90a4ae"/>
+  <path d="M368 168 L408 220 L368 244 L332 220 Z" fill="#eceff1"/>
+  <!-- rivière bleue -->
+  <path d="M80 384 Q160 344 256 384 T432 384" fill="none" stroke="#29a7c9" stroke-width="36" stroke-linecap="round"/>
+  <!-- champ jaune -->
+  <circle cx="128" cy="128" r="30" fill="#f2c230"/>
+  <!-- bâtiment rouge -->
+  <rect x="384" y="96" width="56" height="72" rx="8" fill="#e0584f"/>
+  <path d="M376 100 L412 64 L448 100 Z" fill="#b23a32"/>
+</svg>

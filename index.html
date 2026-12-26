@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#7a4a16" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Harmonies" />
+<meta name="description" content="Compteur de score pour le jeu Harmonies : 1 à 4 joueurs, additions automatiques, partie sauvegardée sur l'appareil." />
+<title>Compteur Harmonies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9dcc3; --bg2:#dfcda6; --card:#c99a5b; --card2:#b98544;
+    --ink:#3a2812; --ink-soft:#6b4e28; --paper:#fff8ea; --paper2:#f7ecd2;
+    --line:rgba(90,58,20,.35); --accent:#7a4a16; --win:#2e7d32;
+    --shadow:0 6px 18px rgba(80,50,10,.28);
+    --green:#7cb342; --grey:#90a4ae; --yellow:#f2c230; --red:#e0584f; --blue:#29a7c9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#241a0f; --bg2:#1c130a; --card:#6e4a22; --card2:#5d3d1b;
+      --ink:#f3e5c8; --ink-soft:#d8bd8d; --paper:#3a2a16; --paper2:#46341c;
+      --line:rgba(243,229,200,.28); --accent:#f0c987; --win:#8fd694;
+      --shadow:0 6px 18px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Nunito",system-ui,sans-serif;
+    background:
+      radial-gradient(120% 60% at 50% -10%, var(--bg) 0%, var(--bg2) 100%);
+    min-height:100dvh;
+    padding:10px 10px max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,input{font:inherit;color:inherit}
+  button{min-height:40px;cursor:pointer}
+  .wrap{max-width:860px;margin:0 auto}
+
+  /* ---------- Barre de contrôle ---------- */
+  .controls{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+    margin-bottom:10px;
+  }
+  .seg{display:flex;background:var(--paper);border:2px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+  .seg button{
+    border:0;background:transparent;border-radius:999px;min-width:44px;padding:6px 10px;
+    font-weight:800;color:var(--ink-soft);
+  }
+  .seg button[aria-pressed="true"]{background:var(--card);color:#fff8ea;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+  .seg-label{font-weight:800;color:var(--ink-soft);margin-right:2px;align-self:center}
+  .btn{
+    border:2px solid var(--line);background:var(--paper);border-radius:999px;
+    padding:7px 14px;font-weight:800;color:var(--ink);
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.danger{color:#b3372e}
+  @media (prefers-color-scheme: dark){ .btn.danger{color:#ff9d94} }
+  .controls .right{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* ---------- Plateau ---------- */
+  .board{display:grid;gap:10px}
+  .board.n1{grid-template-columns:minmax(0,340px);justify-content:center}
+  .board.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .board.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .board.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media (max-width:560px){
+    .board{gap:6px}
+    body{padding-left:6px;padding-right:6px}
+  }
+  .player{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border-radius:16px;box-shadow:var(--shadow);
+    padding:8px 7px 10px;position:relative;
+    border:2px solid rgba(0,0,0,.12);
+  }
+  .player.winner{outline:3px solid var(--win);outline-offset:1px}
+  .crown{
+    position:absolute;top:-14px;right:6px;font-size:22px;line-height:1;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));display:none;
+  }
+  .player.winner .crown{display:block}
+  .pname{
+    width:100%;border:0;background:var(--paper2);border-radius:8px 8px 4px 4px;
+    font-family:"Gaegu",cursive;font-weight:700;font-size:clamp(17px,4.6vw,24px);
+    text-align:center;padding:3px 2px 1px;color:var(--ink);
+    border-bottom:2px solid var(--line);min-height:38px;
+  }
+  .pname:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}
+  .cols>div{min-width:0}
+  .player{min-width:0}
+  input{min-width:0}
+  @media (max-width:560px){
+    .board.n4 .player,.board.n3 .player{padding:6px 4px 8px}
+    .board.n4 .cols,.board.n3 .cols{gap:4px}
+    .board.n4 .divider-v,.board.n3 .divider-v{padding-left:4px}
+    .board.n4 .chip{width:26px;height:26px}
+    .board.n4 .chip svg{width:16px;height:16px}
+    .board.n4 .land-name{font-size:9px}
+    .board.n4 .col-head{font-size:9px}
+    .board.n4 .pname{font-size:15px}
+    .board.n4 .score-in{font-size:16px;min-height:36px}
+    .board.n4 .animal-list .score-in{min-height:37px}
+    .board.n4 .blob{min-width:30px;font-size:14px;padding:3px 4px}
+    .board.n4 .blob.big{min-width:46px;font-size:21px;white-space:nowrap}
+    .board.n4 .sub-line{gap:3px}
+    .board.n4 .cubes label{font-size:9px}
+    .board.n4 .cubes input{width:34px;font-size:14px}
+    .board.n3 .blob{min-width:36px;font-size:16px}
+    .board.n3 .blob.big{min-width:54px;font-size:24px;white-space:nowrap}
+    .blob.big{white-space:nowrap}
+  }
+  .col-head{
+    display:flex;align-items:center;justify-content:center;gap:3px;
+    font-size:11px;font-weight:900;letter-spacing:.02em;color:#fff8ea;
+    text-shadow:0 1px 2px rgba(0,0,0,.35);min-height:22px;text-align:center;
+  }
+  .land-row{
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:5px 0 6px;border-bottom:1.5px solid var(--line);
+  }
+  .land-row:last-child{border-bottom:0}
+  .chip{
+    width:34px;height:34px;border-radius:50% 46% 52% 48%/48% 52% 46% 54%;
+    display:grid;place-items:center;flex:none;
+    box-shadow:inset 0 -4px 6px rgba(0,0,0,.18), inset 0 3px 4px rgba(255,255,255,.35);
+  }
+  .chip svg{width:21px;height:21px}
+  .land-name{font-size:10.5px;font-weight:900;color:#fff8ea;text-shadow:0 1px 2px rgba(0,0,0,.4);line-height:1}
+  .score-in{
+    width:100%;max-width:64px;border:0;border-radius:9px;background:var(--paper);
+    text-align:center;font-weight:900;font-size:clamp(17px,4.8vw,22px);
+    padding:4px 1px;min-height:38px;color:var(--ink);
+    box-shadow:inset 0 2px 4px rgba(90,58,20,.18);
+    -moz-appearance:textfield;appearance:textfield;
+  }
+  .score-in::-webkit-outer-spin-button,.score-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .score-in:focus{outline:3px solid var(--accent);outline-offset:0;background:#fff}
+  @media (prefers-color-scheme: dark){ .score-in:focus{background:var(--paper2)} }
+  .score-in::placeholder{color:var(--ink-soft);opacity:.45}
+  .animal-list{display:flex;flex-direction:column;gap:5px;padding-top:2px;align-items:center}
+  .animal-list .score-in{width:100%;max-width:120px;min-height:40px;background:var(--paper2)}
+  .divider-v{border-left:1.5px solid var(--line);padding-left:6px}
+
+  .totals{margin-top:9px;text-align:center;color:#fff8ea}
+  .sub-line{display:flex;align-items:center;justify-content:center;gap:5px;font-weight:900}
+  .blob{
+    background:var(--paper);color:var(--ink);border-radius:46% 54% 52% 48%/54% 46% 54% 46%;
+    min-width:44px;padding:4px 8px;font-size:18px;box-shadow:inset 0 2px 4px rgba(90,58,20,.15);
+  }
+  .total-line{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:5px;font-weight:900;font-size:20px}
+  .blob.big{min-width:62px;font-size:clamp(24px,6vw,32px);padding:5px 10px}
+  .cubes{margin-top:8px;display:flex;align-items:center;justify-content:center;gap:5px}
+  .cubes label{font-size:10.5px;font-weight:900;color:#fff8ea;text-shadow:0 1px 2px rgba(0,0,0,.4);line-height:1.1;text-align:right}
+  .cubes input{
+    width:46px;border:0;border-radius:8px;background:var(--paper2);text-align:center;
+    font-weight:900;font-size:16px;min-height:36px;color:var(--ink);
+    -moz-appearance:textfield;appearance:textfield;
+  }
+  .cubes input::-webkit-outer-spin-button,.cubes input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .cubes input:focus{outline:3px solid var(--accent)}
+
+  /* ---------- Classement ---------- */
+  .rank{
+    margin-top:14px;background:var(--paper);border:2px solid var(--line);
+    border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);
+  }
+  .rank h2{margin:0 0 8px;font-family:"Gaegu",cursive;font-size:24px}
+  .rank ol{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+  .rank li{
+    display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;
+    background:var(--paper2);font-weight:800;
+  }
+  .rank li.first{background:rgba(46,125,50,.16);outline:2px solid var(--win)}
+  .rank .pos{font-family:"Gaegu",cursive;font-size:20px;min-width:30px;text-align:center}
+  .rank .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rank .detail{font-size:12.5px;color:var(--ink-soft);font-weight:700}
+  .rank .pts{font-size:20px;font-weight:900}
+  .rank .note{margin:8px 0 0;font-size:13px;color:var(--ink-soft);font-weight:700}
+
+  /* ---------- Aide-mémoire ---------- */
+  .help{
+    margin-top:14px;background:var(--paper);border:2px solid var(--line);
+    border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);
+  }
+  .help[hidden]{display:none}
+  .help h2{margin:0 0 4px;font-family:"Gaegu",cursive;font-size:24px}
+  .help p.intro{margin:0 0 10px;color:var(--ink-soft);font-weight:700;font-size:14px}
+  .help-grid{display:grid;gap:8px}
+  @media (min-width:700px){ .help-grid{grid-template-columns:1fr 1fr} }
+  .rule{display:flex;gap:10px;align-items:flex-start;background:var(--paper2);border-radius:12px;padding:9px 11px}
+  .rule .chip{width:38px;height:38px}
+  .rule h3{margin:0 0 2px;font-size:15px}
+  .rule p{margin:0;font-size:13.5px;line-height:1.45;font-weight:600}
+  .rule .vals{font-weight:900}
+  .help .foot{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .help .foot span{font-size:13px;color:var(--ink-soft);font-weight:700}
+
+  /* ---------- Confirmation ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(30,18,4,.55);display:grid;place-items:center;
+    padding:18px;z-index:50;
+  }
+  .overlay[hidden]{display:none}
+  .dialog{
+    background:var(--paper);border-radius:18px;padding:20px;max-width:360px;width:100%;
+    box-shadow:var(--shadow);text-align:center;
+  }
+  .dialog h2{margin:0 0 6px;font-family:"Gaegu",cursive;font-size:26px}
+  .dialog p{margin:0 0 16px;font-weight:700;color:var(--ink-soft)}
+  .dialog .row{display:flex;gap:10px}
+  .dialog .row button{flex:1;border-radius:999px;padding:10px;font-weight:900;border:2px solid var(--line);background:var(--paper2)}
+  .dialog .row button.confirm{background:#b3372e;border-color:#b3372e;color:#fff}
+  footer{margin-top:14px;text-align:center;font-size:12.5px;color:var(--ink-soft);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="controls">
+    <div style="display:flex;align-items:center;gap:6px">
+      <span class="seg-label" id="countLabel">Joueurs</span>
+      <div class="seg" role="group" aria-labelledby="countLabel" id="countSeg"></div>
+    </div>
+    <div class="right">
+      <button class="btn" id="helpBtn" aria-expanded="false">Aide-mémoire</button>
+      <button class="btn danger" id="resetBtn">Nouvelle partie</button>
+    </div>
+  </div>
+
+  <p id="saveNote" style="margin:8px 2px 0;font-size:12.5px;color:var(--ink-soft);font-weight:700">Sauvegarde automatique de la partie sur cet appareil.</p>
+
+
+  <section id="installCard" hidden style="margin:10px 0;padding:12px;border:2px dashed var(--line);border-radius:14px;background:var(--paper)">
+    <strong>Installer le compteur sur ton téléphone</strong>
+    <p style="margin:6px 0;font-size:14px">Ajoute l'icône Harmonies à ton écran d'accueil : le compteur s'ouvrira en plein écran, même sans réseau, et ta partie restera sauvegardée sur l'appareil.</p>
+    <button class="btn" id="installBtn" type="button">Installer l'application</button>
+    <p id="installHelp" style="margin:8px 0 0;font-size:13px;color:var(--ink-soft)"></p>
+  </section>
+
+  <main class="board n2" id="board" aria-label="Scores des joueurs"></main>
+
+  <section class="rank" aria-label="Classement">
+    <h2>Classement</h2>
+    <ol id="rankList"></ol>
+    <p class="note" id="rankNote"></p>
+  </section>
+
+  <section class="help" id="help" hidden aria-label="Aide-mémoire de comptage">
+    <h2>Comment compter les points</h2>
+    <p class="intro">À la fin de la partie, compte chaque paysage de ton plateau, puis tes cartes Animal. Saisis les points dans les cases : les sous-totaux et le total se calculent tout seuls.</p>
+    <div class="help-grid">
+      <div class="rule">
+        <span class="chip" style="background:var(--green)" data-icon="tree"></span>
+        <div><h3>Arbres (vert)</h3>
+        <p>Chaque arbre rapporte selon sa taille : <span class="vals">taille 1 = 1 pt, taille 2 = 3 pts, taille 3 = 7 pts</span>.</p></div>
+      </div>
+      <div class="rule">
+        <span class="chip" style="background:var(--grey)" data-icon="mountain"></span>
+        <div><h3>Montagnes (gris)</h3>
+        <p>Chaque montagne rapporte <span class="vals">1 / 3 / 7 pts</span> selon sa taille 1 / 2 / 3, <strong>seulement si elle est adjacente à une autre montagne</strong>. Isolée, elle vaut 0.</p></div>
+      </div>
+      <div class="rule">
+        <span class="chip" style="background:var(--yellow)" data-icon="field"></span>
+        <div><h3>Champs (jaune)</h3>
+        <p>Chaque champ d'<strong>au moins 2 jetons jaunes connectés</strong> rapporte <span class="vals">5 pts</span>. Un jeton jaune isolé vaut 0.</p></div>
+      </div>
+      <div class="rule">
+        <span class="chip" style="background:var(--red)" data-icon="building"></span>
+        <div><h3>Bâtiments (rouge)</h3>
+        <p>Chaque bâtiment <strong>entouré d'au moins 3 couleurs différentes</strong> rapporte <span class="vals">5 pts</span>, quelle que soit sa taille.</p></div>
+      </div>
+      <div class="rule">
+        <span class="chip" style="background:var(--blue)" data-icon="wave"></span>
+        <div><h3>Eau (bleu)</h3>
+        <p><strong>Face A, rivière :</strong> seule la plus longue compte. Longueur <span class="vals">2 = 2, 3 = 5, 4 = 8, 5 = 11, 6 = 15 pts</span>, puis <span class="vals">+4 pts</span> par jeton au-delà de 6.<br>
+        <strong>Face B, îles :</strong> <span class="vals">5 pts par île</span> (un groupe de jetons bleus séparé des autres).</p></div>
+      </div>
+      <div class="rule">
+        <span class="chip" style="background:#e8913a" data-icon="paw"></span>
+        <div><h3>Cartes Animal</h3>
+        <p>Pour chaque carte, les points sont ceux de <strong>l'emplacement vide le plus bas</strong> (le premier sans cube). Une carte sans aucun cube posé vaut <span class="vals">0</span>. Une case par carte, jusqu'à 7 cartes.</p></div>
+      </div>
+    </div>
+    <div class="foot">
+      <button class="btn" id="exampleBtn">Charger l'exemple du livret</button>
+      <span>Arbres 4, Montagnes 10, Champs 10, Bâtiments 10, Eau 19 ; animaux 5, 10, 4, 12, 16, 16 → 53 + 63 = 116 pts.</span>
+    </div>
+  </section>
+
+  <footer>Égalité au total : le joueur ayant posé le plus de cubes Animal l'emporte (champ « Cubes posés » sous chaque colonne).</footer>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="dialog" role="alertdialog" aria-labelledby="dlgTitle" aria-describedby="dlgText">
+    <h2 id="dlgTitle">Nouvelle partie ?</h2>
+    <p id="dlgText">Tous les scores seront remis à zéro. Les noms des joueurs sont conservés.</p>
+    <div class="row">
+      <button id="cancelReset">Annuler</button>
+      <button class="confirm" id="confirmReset">Tout effacer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var LANDS = [
+    {key:"arbres",    name:"Arbres",    color:"var(--green)",  icon:"tree"},
+    {key:"montagnes", name:"Montagnes", color:"var(--grey)",   icon:"mountain"},
+    {key:"champs",    name:"Champs",    color:"var(--yellow)", icon:"field"},
+    {key:"batiments", name:"Bâtiments", color:"var(--red)",    icon:"building"},
+    {key:"eau",       name:"Eau",       color:"var(--blue)",   icon:"wave"}
+  ];
+  var ANIMAL_SLOTS = 7;
+
+  var ICONS = {
+    tree:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2 L19 12 H15.5 L20 18 H4 L8.5 12 H5 Z" fill="#2f5d1f"/><rect x="10.8" y="18" width="2.4" height="4" rx="0.6" fill="#6b4423"/></svg>',
+    mountain:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 20 L9 6 L13 13 L16 8 L22 20 Z" fill="#546e7a"/><path d="M9 6 L11.2 10 L9.6 11.4 L7.8 9.8 Z" fill="#eceff1"/></svg>',
+    field:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 22 V9" stroke="#8a6d00" stroke-width="2" stroke-linecap="round"/><path d="M12 9 C12 5 9 3 5.5 3 C5.5 7 8 9.5 12 9 Z" fill="#c79a00"/><path d="M12 9 C12 5 15 3 18.5 3 C18.5 7 16 9.5 12 9 Z" fill="#e0b400"/><path d="M12 14 C12 10.5 9.5 8.8 6.5 8.8 C6.5 12 9 14.2 12 14 Z" fill="#e0b400"/><path d="M12 14 C12 10.5 14.5 8.8 17.5 8.8 C17.5 12 15 14.2 12 14 Z" fill="#c79a00"/></svg>',
+    building:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 21 V10 L12 4 L20 10 V21 Z" fill="#8e2f28"/><rect x="9.6" y="14" width="4.8" height="7" rx="0.8" fill="#ffd9a0"/><rect x="6.4" y="11" width="3" height="3" rx="0.5" fill="#ffd9a0"/><rect x="14.6" y="11" width="3" height="3" rx="0.5" fill="#ffd9a0"/></svg>',
+    wave:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 9 C5 6 8 6 11 9 C14 12 17 12 20 9" stroke="#eaf7fc" stroke-width="2.6" stroke-linecap="round"/><path d="M2 15 C5 12 8 12 11 15 C14 18 17 18 20 15" stroke="#eaf7fc" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/></svg>',
+    paw:'<svg viewBox="0 0 24 24" fill="#fff3e2" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="4.6" ry="3.8"/><circle cx="5.2" cy="11" r="2.1"/><circle cx="9" cy="7.6" r="2.2"/><circle cx="15" cy="7.6" r="2.2"/><circle cx="18.8" cy="11" r="2.1"/></svg>',
+    cube:'<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px"><path d="M12 2 L21 7 V17 L12 22 L3 17 V7 Z" fill="#fff3e2"/><path d="M12 2 L21 7 L12 12 L3 7 Z" fill="#ffffff"/><path d="M12 12 V22 L3 17 V7 Z" fill="#e8d9bd"/></svg>'
+  };
+
+  function blankPlayer(i){
+    return { name:"Joueur "+(i+1), lands:{}, animals:[], cubes:"" };
+  }
+  var state = { count:2, players:[blankPlayer(0),blankPlayer(1),blankPlayer(2),blankPlayer(3)] };
+
+  /* ----- Sauvegarde automatique sur l'appareil ----- */
+  var STORAGE_KEY = "compteur-harmonies-partie-v1";
+  function digits(v){ return String(v==null?"":v).replace(/[^0-9]/g,"").slice(0,3); }
+  function save(){
+    var note = document.getElementById("saveNote");
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if(note) note.textContent = "Partie sauvegardée automatiquement sur cet appareil : tu peux fermer la page et la rouvrir, les scores seront toujours là.";
+    }catch(e){
+      if(note) note.textContent = "Sauvegarde impossible dans ce navigateur : garde la page ouverte pendant la partie.";
+    }
+  }
+  function restore(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return;
+      var saved = JSON.parse(raw);
+      if(!saved || !Array.isArray(saved.players)) return;
+      var count = parseInt(saved.count,10);
+      state.count = (count>=1 && count<=4) ? count : 2;
+      for(var i=0;i<4;i++){
+        var sp = saved.players[i];
+        if(!sp) continue;
+        var p = blankPlayer(i);
+        if(typeof sp.name==="string" && sp.name) p.name = sp.name.slice(0,18);
+        if(sp.lands) for(var j=0;j<LANDS.length;j++) p.lands[LANDS[j].key] = digits(sp.lands[LANDS[j].key]);
+        if(Array.isArray(sp.animals)) for(var k=0;k<ANIMAL_SLOTS;k++) p.animals[k] = digits(sp.animals[k]);
+        p.cubes = digits(sp.cubes);
+        state.players[i] = p;
+      }
+    }catch(e){ /* sauvegarde illisible : on repart d'une partie vierge */ }
+  }
+  restore();
+
+  var board = document.getElementById("board");
+  var rankList = document.getElementById("rankList");
+  var rankNote = document.getElementById("rankNote");
+  var countSeg = document.getElementById("countSeg");
+
+  function num(v){
+    var n = parseInt(v,10);
+    return (isNaN(n) || n<0) ? 0 : Math.min(n,999);
+  }
+  function totals(p){
+    var land=0, animal=0, i;
+    for(i=0;i<LANDS.length;i++) land += num(p.lands[LANDS[i].key]);
+    for(i=0;i<ANIMAL_SLOTS;i++) animal += num(p.animals[i]);
+    return {land:land, animal:animal, total:land+animal, cubes:num(p.cubes)};
+  }
+  function esc(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  /* ----- Sélecteur du nombre de joueurs ----- */
+  for(var c=1;c<=4;c++){
+    (function(n){
+      var b=document.createElement("button");
+      b.type="button"; b.textContent=n;
+      b.setAttribute("aria-label", n+(n>1?" joueurs":" joueur"));
+      b.addEventListener("click",function(){ state.count=n; render(); });
+      countSeg.appendChild(b);
+    })(c);
+  }
+
+  function render(){
+    var i,btns=countSeg.children;
+    for(i=0;i<btns.length;i++) btns[i].setAttribute("aria-pressed", String(i+1===state.count));
+    board.className = "board n"+state.count;
+
+    var html="";
+    for(i=0;i<state.count;i++){
+      var p=state.players[i], t=totals(p), j;
+      html += '<section class="player" data-player="'+i+'" aria-label="Colonne de '+esc(p.name)+'">';
+      html += '<span class="crown" aria-hidden="true">👑</span>';
+      html += '<input class="pname" data-field="name" value="'+esc(p.name)+'" maxlength="18" aria-label="Nom du joueur '+(i+1)+'" autocomplete="off">';
+      html += '<div class="cols">';
+      /* Paysages */
+      html += '<div><div class="col-head">Paysages</div>';
+      for(j=0;j<LANDS.length;j++){
+        var L=LANDS[j];
+        html += '<div class="land-row">'
+          + '<span class="chip" style="background:'+L.color+'">'+ICONS[L.icon]+'</span>'
+          + '<span class="land-name">'+L.name+'</span>'
+          + '<input class="score-in" type="number" inputmode="numeric" min="0" max="999" placeholder="0"'
+          + ' data-field="land" data-key="'+L.key+'" value="'+esc(p.lands[L.key]||"")+'"'
+          + ' aria-label="'+L.name+', points de '+esc(p.name)+'">'
+          + '</div>';
+      }
+      html += '</div>';
+      /* Animaux */
+      html += '<div class="divider-v"><div class="col-head">'+ICONS.cube+' Animaux</div><div class="animal-list">';
+      for(j=0;j<ANIMAL_SLOTS;j++){
+        html += '<input class="score-in" type="number" inputmode="numeric" min="0" max="999" placeholder="·"'
+          + ' data-field="animal" data-index="'+j+'" value="'+esc(p.animals[j]||"")+'"'
+          + ' aria-label="Carte Animal '+(j+1)+', points de '+esc(p.name)+'">';
+      }
+      html += '</div></div></div>';
+      /* Totaux */
+      html += '<div class="totals">'
+        + '<div class="sub-line"><span class="blob" data-out="land">'+t.land+'</span><span>+</span>'
+        + '<span class="blob" data-out="animal">'+t.animal+'</span></div>'
+        + '<div class="total-line"><span>=</span><span class="blob big" data-out="total">'+t.total+'</span></div>'
+        + '</div>';
+      html += '<div class="cubes"><label for="cubes-'+i+'">Cubes<br>posés</label>'
+        + '<input id="cubes-'+i+'" type="number" inputmode="numeric" min="0" max="99" placeholder="0"'
+        + ' data-field="cubes" value="'+esc(p.cubes)+'" aria-label="Nombre de cubes Animal posés par '+esc(p.name)+' (départage)">'
+        + '</div>';
+      html += '</section>';
+    }
+    board.innerHTML = html;
+    updateRanking();
+    save();
+  }
+
+  function refreshTotals(){
+    var cards=board.querySelectorAll(".player");
+    for(var i=0;i<cards.length;i++){
+      var t=totals(state.players[i]);
+      cards[i].querySelector('[data-out="land"]').textContent=t.land;
+      cards[i].querySelector('[data-out="animal"]').textContent=t.animal;
+      cards[i].querySelector('[data-out="total"]').textContent=t.total;
+    }
+    updateRanking();
+  }
+
+  function ranking(){
+    var rows=[],i;
+    for(i=0;i<state.count;i++){
+      var t=totals(state.players[i]);
+      rows.push({i:i,name:state.players[i].name||("Joueur "+(i+1)),land:t.land,animal:t.animal,total:t.total,cubes:t.cubes});
+    }
+    rows.sort(function(a,b){ return (b.total-a.total)||(b.cubes-a.cubes)||(a.i-b.i); });
+    return rows;
+  }
+
+  function updateRanking(){
+    var rows=ranking(), anyScore=rows.some(function(r){return r.total>0;});
+    var html="", pos=0, prev=null;
+    rows.forEach(function(r,idx){
+      var tied = prev && prev.total===r.total && prev.cubes===r.cubes;
+      if(!tied) pos=idx+1;
+      prev=r;
+      var first = anyScore && pos===1;
+      html += '<li class="'+(first?"first":"")+'">'
+        + '<span class="pos">'+(first?"👑":pos)+'</span>'
+        + '<span class="who">'+esc(r.name)+'</span>'
+        + '<span class="detail">'+r.land+' + '+r.animal+(r.cubes?' · '+r.cubes+' cubes':'')+'</span>'
+        + '<span class="pts">'+r.total+' pts</span></li>';
+    });
+    rankList.innerHTML=html;
+
+    var cards=board.querySelectorAll(".player");
+    for(var i=0;i<cards.length;i++) cards[i].classList.remove("winner");
+    if(anyScore){
+      var best=rows[0];
+      var winners=rows.filter(function(r){return r.total===best.total && r.cubes===best.cubes;});
+      winners.forEach(function(r){ if(cards[r.i]) cards[r.i].classList.add("winner"); });
+      if(winners.length>1){
+        rankNote.textContent="Égalité parfaite entre "+winners.map(function(r){return r.name;}).join(" et ")+" : même total et même nombre de cubes posés.";
+      } else if(rows.length>1 && rows[1].total===best.total){
+        rankNote.textContent=best.name+" l'emporte au départage : "+best.cubes+" cubes Animal posés contre "+rows[1].cubes+".";
+      } else if(state.count===1){
+        rankNote.textContent="Mode solo : ton score final est de "+best.total+" points.";
+      } else {
+        rankNote.textContent=best.name+" mène avec "+best.total+" points.";
+      }
+    } else {
+      rankNote.textContent="Saisis les points dans les colonnes, le classement se met à jour tout seul.";
+    }
+  }
+
+  /* ----- Saisie ----- */
+  board.addEventListener("input",function(e){
+    var el=e.target, card=el.closest(".player");
+    if(!card) return;
+    var p=state.players[parseInt(card.getAttribute("data-player"),10)];
+    var field=el.getAttribute("data-field");
+    if(field==="name"){ p.name=el.value; updateRanking(); save(); return; }
+    /* Ne garder que des chiffres, 3 maximum */
+    var clean=el.value.replace(/[^0-9]/g,"").slice(0,3);
+    if(clean!==el.value) el.value=clean;
+    if(field==="land") p.lands[el.getAttribute("data-key")]=clean;
+    else if(field==="animal") p.animals[parseInt(el.getAttribute("data-index"),10)]=clean;
+    else if(field==="cubes") p.cubes=clean;
+    refreshTotals();
+    save();
+  });
+  board.addEventListener("focusin",function(e){
+    if(e.target.classList && e.target.classList.contains("score-in")) e.target.select();
+  });
+
+  /* ----- Aide-mémoire ----- */
+  var help=document.getElementById("help"), helpBtn=document.getElementById("helpBtn");
+  document.querySelectorAll("[data-icon]").forEach(function(el){
+    el.innerHTML=ICONS[el.getAttribute("data-icon")]||"";
+  });
+  helpBtn.addEventListener("click",function(){
+    var open=help.hidden;
+    help.hidden=!open;
+    helpBtn.setAttribute("aria-expanded",String(open));
+    if(open) help.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+
+  document.getElementById("exampleBtn").addEventListener("click",function(){
+    var p=state.players[0];
+    p.lands={arbres:"4",montagnes:"10",champs:"10",batiments:"10",eau:"19"};
+    p.animals=["5","10","4","12","16","16"];
+    render();
+    window.scrollTo({top:0,behavior:"smooth"});
+  });
+
+  /* ----- Nouvelle partie ----- */
+  var overlay=document.getElementById("overlay");
+  document.getElementById("resetBtn").addEventListener("click",function(){ overlay.hidden=false; });
+  document.getElementById("cancelReset").addEventListener("click",function(){ overlay.hidden=true; });
+  overlay.addEventListener("click",function(e){ if(e.target===overlay) overlay.hidden=true; });
+  document.getElementById("confirmReset").addEventListener("click",function(){
+    state.players.forEach(function(p){ p.lands={}; p.animals=[]; p.cubes=""; });
+    overlay.hidden=true;
+    render();
+  });
+
+  render();
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+  var card=document.getElementById("installCard");
+  var btn=document.getElementById("installBtn");
+  var help=document.getElementById("installHelp");
+  var deferred=null;
+  function standalone(){
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone===true;
+  }
+  if (standalone()) { card.hidden=true; }
+  else { card.hidden=false; help.textContent="Si le bouton ne lance rien : menu ⋮ de Chrome, puis « Ajouter à l'écran d'accueil » ou « Installer l'application »."; }
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault(); deferred=e; card.hidden=false; help.textContent="";
+  });
+  btn.addEventListener("click", function(){
+    if (!deferred) {
+      help.textContent="Ouvre le menu ⋮ de Chrome, puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».";
+      return;
+    }
+    deferred.prompt();
+    deferred.userChoice.then(function(choice){
+      if (choice && choice.outcome==="accepted") card.hidden=true;
+      deferred=null;
+    });
+  });
+  window.addEventListener("appinstalled", function(){ card.hidden=true; });
+})();
+</script>
+</body>
+</html>
